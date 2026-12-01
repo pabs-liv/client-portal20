@@ -755,11 +755,11 @@
                   <div class="ap-field-row ap-field-row--multi">
                     <div class="ap-field">
                       <span class="ap-field-label">Attestation agreement</span>
-                      <span class="ap-field-value">{{ editableGagClauseData.attestationAgreement?.length ? editableGagClauseData.attestationAgreement.join(', ') : '—' }}</span>
+                      <span class="ap-field-value">{{ formatWithOther(editableGagClauseData.attestationAgreement, editableGagClauseData.attestationAgreementOther) }}</span>
                     </div>
                     <div class="ap-field">
                       <span class="ap-field-label">Agreement types</span>
-                      <span class="ap-field-value">{{ editableGagClauseData.agreementTypes || '—' }}</span>
+                      <span class="ap-field-value">{{ formatWithOther(editableGagClauseData.agreementTypes, editableGagClauseData.agreementTypesOther) }}</span>
                     </div>
                   </div>
                   <h5 class="ap-subsection-heading">Mailing Address</h5>
@@ -813,9 +813,11 @@
                 </div>
               </template>
               <template v-else>
-                <div class="form-row">
+                <div class="form-row gag-entity-row">
                   <Select label="Reporting entity type" :items="reportingEntityTypeOptions" v-model="editableGagClauseData.reportingEntityType" />
                   <TextField v-model="editableGagClauseData.reportingEntityName" label="Report entity name" />
+                </div>
+                <div class="form-row gag-entity-row">
                   <TextField
                     v-model="editableGagClauseData.reportingEntityEin"
                     label="Employer identification number (EIN)"
@@ -824,28 +826,61 @@
                     persistent-hint
                   />
                 </div>
-                <div class="form-row">
-                  <Autocomplete label="Attestation agreement" :items="attestationAgreements" v-model="editableGagClauseData.attestationAgreement" :multiple="true" />
-                  <Select label="Agreement types" :items="agreementTypes" v-model="editableGagClauseData.agreementTypes" />
+                <div class="form-row gag-entity-row">
+                  <Autocomplete
+                    label="Attestation agreement"
+                    :items="attestationAgreements"
+                    :model-value="editableGagClauseData.attestationAgreement"
+                    :multiple="true"
+                    @update:model-value="onAttestationAgreementChange"
+                  />
+                  <Autocomplete
+                    label="Agreement types"
+                    :items="agreementTypes"
+                    v-model="editableGagClauseData.agreementTypes"
+                    :multiple="true"
+                  />
                 </div>
-                <h5 class="ap-subsection-heading">Mailing Address</h5>
-                <div class="form-row">
-                  <TextField v-model="editableGagClauseData.mailingAddress1" label="Address 1" />
+                <div
+                  v-if="editableGagClauseData.attestationAgreement?.includes('Other') || editableGagClauseData.agreementTypes?.includes('Other')"
+                  class="form-row gag-entity-row"
+                >
+                  <TextField
+                    v-if="editableGagClauseData.attestationAgreement?.includes('Other')"
+                    v-model="editableGagClauseData.attestationAgreementOther"
+                    label="Specify other attestation agreement*"
+                    maxlength="100"
+                    counter="100"
+                    :error-messages="attestationAgreementOtherError"
+                    @update:model-value="attestationAgreementOtherError = ''"
+                  />
+                  <div v-else />
+                  <TextField
+                    v-if="editableGagClauseData.agreementTypes?.includes('Other')"
+                    v-model="editableGagClauseData.agreementTypesOther"
+                    label="Specify other agreement type*"
+                    maxlength="100"
+                    counter="100"
+                    :error-messages="agreementTypesOtherError"
+                    @update:model-value="agreementTypesOtherError = ''"
+                  />
                 </div>
-                <div class="form-row">
-                  <TextField v-model="editableGagClauseData.mailingAddress2" label="Address 2" />
+                <h5 class="ap-subsection-heading gag-entity-heading">Mailing Address</h5>
+                <div class="form-row gag-entity-row">
+                  <TextField v-model="editableGagClauseData.mailingAddress1" label="Reporting entity mailing address 1" />
+                  <TextField v-model="editableGagClauseData.mailingAddress2" label="Reporting entity mailing address 2" />
                 </div>
-                <div class="form-row">
+                <div class="form-row gag-entity-row">
                   <TextField v-model="editableGagClauseData.city" label="City" />
                   <Select label="State" :items="states" v-model="editableGagClauseData.mailingState" />
-                  <TextField v-model="editableGagClauseData.zipCode" label="ZIP" />
+                  <TextField v-model="editableGagClauseData.zipCode" label="Zip code" />
                 </div>
-                <h5 class="ap-subsection-heading">Primary Contact</h5>
-                <div class="form-row">
+                <h5 class="ap-subsection-heading gag-entity-heading">Primary Contact</h5>
+                <div class="form-row gag-entity-row">
                   <TextField v-model="editableGagClauseData.contactFirstName" label="First name" />
                   <TextField v-model="editableGagClauseData.contactLastName" label="Last name" />
                 </div>
-                <div class="form-row">
+                <div class="form-row gag-entity-row">
                   <TextField v-model="editableGagClauseData.contactEmail" label="Email" />
                   <TextField v-model="editableGagClauseData.contactPhoneNumber" label="Phone number" />
                 </div>
@@ -1074,7 +1109,9 @@ interface CompanyData {
   reportingEntityEin: string;
   planNumber: string;
   attestationAgreement: string[];
-  agreementTypes: string;
+  attestationAgreementOther: string;
+  agreementTypes: string[];
+  agreementTypesOther: string;
   mailingAddress1: string;
   mailingAddress2: string;
   city: string;
@@ -1093,11 +1130,11 @@ interface CompanyData {
 }
 
 const companyData: { [key: number]: CompanyData } = {
-  1: { companyName: 'Company A', dba: 'Company A', apLegalName: 'Company A Inc.', apEffectiveStartDate: '01/01/2025', apEffectiveEndDate: '', apSicCode: '3812', apPhysicalAddress1: '10880 Malibu Point', apPhysicalAddress2: '', apPhysicalCity: 'Malibu', apPhysicalState: 'CA', apPhysicalZip: '90265', apPhysicalCountry: 'USA', apMailingAddress1: '10880 Malibu Point', apMailingAddress2: '', apMailingCity: 'Malibu', apMailingState: 'CA', apMailingZip: '90265', apMailingCountry: 'USA', planSponsorOptions: 'Option 2 - D3-D8, PBM portion of narrative submitted to CMS on behalf of client, fee applicable', reportingPeriodOccurance: 'Annually', groupHealthPlanName: 'Company A Health Plan', groupHealthPlan: '12345678', carveOutBenefit: 'Pharmacy Only', form5500Plan: '501', states: ['CA', 'NY'], marketSegment: 'SF Large Employer Plans', planYearBeginDate: '01/01/2025', planYearEndDate: '12/31/2025', membersAsOf: '257', option2Acknowledged: true, legalAcknowledged: true, planSponsorLegalName: 'Company A Inc.', planSponsorEin: '123456789', tpaName: 'Allied Benefit Solutions', tpaEin: '368799581', authorize: 'yes', gagFeeAcknowledged: true, gagAuthorityAcknowledged: true, reportingPeriod: 'plan-year', effectiveStartDate: '01/01/2025', effectiveEndDate: '12/31/2025', reportingEntityType: 'ERISA group health plan (GHP)', planNumber: '501', reportingEntityName: 'Company A Inc.', reportingEntityEin: '123456789', attestationAgreement: ['Medical'], agreementTypes: 'Type 1', mailingAddress1: '10880 Malibu Point', mailingAddress2: '', city: 'Malibu', mailingState: 'CA', zipCode: '90265', contactFirstName: 'Tony', contactLastName: 'Stark', contactEmail: 'tony.stark@companya.com', contactPhoneNumber: '555-123-4567', billingOrganization: 'Company A', billingFirstName: 'Pepper', billingLastName: 'Potts', billingEmail: 'pepper.potts@companya.com', billingPhoneNumber: '555-987-6543', eSignature: 'Tony Stark' },
-  2: { companyName: 'Company B', dba: 'Company B Foundation', apLegalName: 'Company B LLC', apEffectiveStartDate: '07/01/2024', apEffectiveEndDate: '', apSicCode: '6311', apPhysicalAddress1: '1007 Mountain Drive', apPhysicalAddress2: '', apPhysicalCity: 'Gotham', apPhysicalState: 'NY', apPhysicalZip: '10001', apPhysicalCountry: 'USA', apMailingAddress1: '1007 Mountain Drive', apMailingAddress2: '', apMailingCity: 'Gotham', apMailingState: 'NY', apMailingZip: '10001', apMailingCountry: 'USA', planSponsorOptions: 'Option 1 - D3-D8 and PBM portion of narrative posted to Liviniti Client Portal for retrieval', reportingPeriodOccurance: 'Annually', groupHealthPlanName: 'Company B Health Plan', groupHealthPlan: '87654321', carveOutBenefit: 'Pharmacy Only', form5500Plan: '502', states: ['TX', 'FL'], marketSegment: 'SF Large Employer Plans', planYearBeginDate: '07/01/2024', planYearEndDate: '06/30/2025', membersAsOf: '500', option2Acknowledged: false, legalAcknowledged: false, planSponsorLegalName: 'Company B LLC', planSponsorEin: '987654321', tpaName: 'Allied Benefit Solutions', tpaEin: '368799581', authorize: 'no', gagFeeAcknowledged: false, gagAuthorityAcknowledged: false, reportingPeriod: 'benefit-period', effectiveStartDate: '07/01/2024', effectiveEndDate: '09/30/2024', reportingEntityType: 'Church plan', planNumber: '', reportingEntityName: 'Company B LLC', reportingEntityEin: '987654321', attestationAgreement: ['Pharmacy Benefits'], agreementTypes: 'Type 2', mailingAddress1: '1007 Mountain Drive', mailingAddress2: '', city: 'Gotham', mailingState: 'NY', zipCode: '10001', contactFirstName: 'Bruce', contactLastName: 'Wayne', contactEmail: 'bruce.wayne@companyb.com', contactPhoneNumber: '555-234-5678', billingOrganization: 'Company B', billingFirstName: 'Alfred', billingLastName: 'Pennyworth', billingEmail: 'alfred.pennyworth@companyb.com', billingPhoneNumber: '555-876-5432', eSignature: 'Bruce Wayne' },
-  3: { companyName: 'Company C', dba: 'Company C', apLegalName: 'Company C Corp.', apEffectiveStartDate: '01/01/2025', apEffectiveEndDate: '', apSicCode: '2836', apPhysicalAddress1: '21440 Chase Dr', apPhysicalAddress2: '', apPhysicalCity: 'Fremont', apPhysicalState: 'CA', apPhysicalZip: '94539', apPhysicalCountry: 'USA', apMailingAddress1: '21440 Chase Dr', apMailingAddress2: '', apMailingCity: 'Fremont', apMailingState: 'CA', apMailingZip: '94539', apMailingCountry: 'USA', planSponsorOptions: 'Option 1 - D3-D8 and PBM portion of narrative posted to Liviniti Client Portal for retrieval', reportingPeriodOccurance: 'Current Reporting Period', groupHealthPlanName: 'Company C Health Plan', groupHealthPlan: '11223344', carveOutBenefit: 'Specialty Drug Only', form5500Plan: '503', states: ['IL', 'GA'], marketSegment: 'Commercial Plans', planYearBeginDate: '01/01/2025', planYearEndDate: '12/31/2025', membersAsOf: '100', option2Acknowledged: false, legalAcknowledged: false, planSponsorLegalName: 'Company C Corp.', planSponsorEin: '112233445', tpaName: 'Allied Benefit Solutions', tpaEin: '368799581', authorize: 'no', gagFeeAcknowledged: false, gagAuthorityAcknowledged: false, reportingPeriod: 'plan-year', effectiveStartDate: '01/01/2025', effectiveEndDate: '01/31/2025', reportingEntityType: '(Non-Federal) governmental group health plan', planNumber: '', reportingEntityName: 'Company C Corp.', reportingEntityEin: '112233445', attestationAgreement: ['Behavioral Health'], agreementTypes: 'Type 3', mailingAddress1: '21440 Chase Dr', mailingAddress2: '', city: 'Fremont', mailingState: 'CA', zipCode: '94539', contactFirstName: 'Miles', contactLastName: 'Dyson', contactEmail: 'miles.dyson@companyc.com', contactPhoneNumber: '555-345-6789', billingOrganization: 'Company C', billingFirstName: 'Sarah', billingLastName: 'Connor', billingEmail: 'sarah.connor@companyc.com', billingPhoneNumber: '555-765-4321', eSignature: 'Miles Dyson' },
-  4: { companyName: 'Company D', dba: 'Company D Industries', apLegalName: 'Company D Industries', apEffectiveStartDate: '07/01/2024', apEffectiveEndDate: '', apSicCode: '3827', apPhysicalAddress1: '200 Park Ave', apPhysicalAddress2: '', apPhysicalCity: 'New York', apPhysicalState: 'NY', apPhysicalZip: '10166', apPhysicalCountry: 'USA', apMailingAddress1: '200 Park Ave', apMailingAddress2: '', apMailingCity: 'New York', apMailingState: 'NY', apMailingZip: '10166', apMailingCountry: 'USA', planSponsorOptions: 'Option 2 - D3-D8, PBM portion of narrative submitted to CMS on behalf of client, fee applicable', reportingPeriodOccurance: 'Annually', groupHealthPlanName: 'Company D Industries Health Plan', groupHealthPlan: '44332211', carveOutBenefit: 'Fertility Only', form5500Plan: '504', states: ['PA', 'OH'], marketSegment: 'SF Large Employer Plans', planYearBeginDate: '07/01/2024', planYearEndDate: '06/30/2025', membersAsOf: '750', option2Acknowledged: true, legalAcknowledged: true, planSponsorLegalName: 'Company D Industries', planSponsorEin: '443322110', tpaName: 'Allied Benefit Solutions', tpaEin: '368799581', authorize: 'no', gagFeeAcknowledged: false, gagAuthorityAcknowledged: false, reportingPeriod: 'benefit-period', effectiveStartDate: '07/01/2024', effectiveEndDate: '06/30/2025', reportingEntityType: 'ERISA group health plan (GHP)', planNumber: '502', reportingEntityName: 'Company D Industries', reportingEntityEin: '443322110', attestationAgreement: ['Medical', 'Pharmacy Benefits'], agreementTypes: 'Type 4', mailingAddress1: '200 Park Ave', mailingAddress2: '', city: 'New York', mailingState: 'NY', zipCode: '10166', contactFirstName: 'Norman', contactLastName: 'Osborn', contactEmail: 'norman.osborn@companyd.com', contactPhoneNumber: '555-456-7890', billingOrganization: 'Company D', billingFirstName: 'Harry', billingLastName: 'Osborn', billingEmail: 'harry.osborn@companyd.com', billingPhoneNumber: '555-654-3210', eSignature: 'Norman Osborn' },
-  5: { companyName: 'Company E', dba: 'Company E', apLegalName: 'Company E Corporation', apEffectiveStartDate: '01/01/2025', apEffectiveEndDate: '', apSicCode: '8731', apPhysicalAddress1: '1238 W 6th St', apPhysicalAddress2: '', apPhysicalCity: 'Los Angeles', apPhysicalState: 'CA', apPhysicalZip: '90017', apPhysicalCountry: 'USA', apMailingAddress1: '1238 W 6th St', apMailingAddress2: '', apMailingCity: 'Los Angeles', apMailingState: 'CA', apMailingZip: '90017', apMailingCountry: 'USA', planSponsorOptions: '', reportingPeriodOccurance: '', groupHealthPlanName: '', groupHealthPlan: '99887766', carveOutBenefit: 'Pharmacy Only', form5500Plan: '505', states: ['WA', 'OR'], marketSegment: 'SF Large Employer Plans', planYearBeginDate: '01/01/2025', planYearEndDate: '12/31/2025', membersAsOf: '300', option2Acknowledged: false, legalAcknowledged: false, planSponsorLegalName: 'Company E Corporation', planSponsorEin: '998877665', tpaName: 'Allied Benefit Solutions', tpaEin: '368799581', authorize: 'no', gagFeeAcknowledged: false, gagAuthorityAcknowledged: false, reportingPeriod: 'plan-year', effectiveStartDate: '01/01/2025', effectiveEndDate: '03/31/2025', reportingEntityType: 'Church plan', planNumber: '', reportingEntityName: 'Company E Corporation', reportingEntityEin: '998877665', attestationAgreement: ['All'], agreementTypes: 'Type 5', mailingAddress1: '1238 W 6th St', mailingAddress2: '', city: 'Los Angeles', mailingState: 'CA', zipCode: '90017', contactFirstName: 'Eldon', contactLastName: 'Tyrell', contactEmail: 'eldon.tyrell@companye.com', contactPhoneNumber: '555-567-8901', billingOrganization: 'Company E', billingFirstName: 'Rachael', billingLastName: 'Tyrell', billingEmail: 'rachael.tyrell@companye.com', billingPhoneNumber: '555-543-2109', eSignature: 'Eldon Tyrell' },
+  1: { companyName: 'Company A', dba: 'Company A', apLegalName: 'Company A Inc.', apEffectiveStartDate: '01/01/2025', apEffectiveEndDate: '', apSicCode: '3812', apPhysicalAddress1: '10880 Malibu Point', apPhysicalAddress2: '', apPhysicalCity: 'Malibu', apPhysicalState: 'CA', apPhysicalZip: '90265', apPhysicalCountry: 'USA', apMailingAddress1: '10880 Malibu Point', apMailingAddress2: '', apMailingCity: 'Malibu', apMailingState: 'CA', apMailingZip: '90265', apMailingCountry: 'USA', planSponsorOptions: 'Option 2 - D3-D8, PBM portion of narrative submitted to CMS on behalf of client, fee applicable', reportingPeriodOccurance: 'Annually', groupHealthPlanName: 'Company A Health Plan', groupHealthPlan: '12345678', carveOutBenefit: 'Pharmacy Only', form5500Plan: '501', states: ['CA', 'NY'], marketSegment: 'SF Large Employer Plans', planYearBeginDate: '01/01/2025', planYearEndDate: '12/31/2025', membersAsOf: '257', option2Acknowledged: true, legalAcknowledged: true, planSponsorLegalName: 'Company A Inc.', planSponsorEin: '123456789', tpaName: 'Allied Benefit Solutions', tpaEin: '368799581', authorize: 'yes', gagFeeAcknowledged: true, gagAuthorityAcknowledged: true, reportingPeriod: 'plan-year', effectiveStartDate: '01/01/2025', effectiveEndDate: '12/31/2025', reportingEntityType: 'ERISA group health plan (GHP)', planNumber: '501', reportingEntityName: 'Company A Inc.', reportingEntityEin: '123456789', attestationAgreement: ['Medical'], attestationAgreementOther: '', agreementTypes: ['Health insurance issuer'], agreementTypesOther: '', mailingAddress1: '10880 Malibu Point', mailingAddress2: '', city: 'Malibu', mailingState: 'CA', zipCode: '90265', contactFirstName: 'Tony', contactLastName: 'Stark', contactEmail: 'tony.stark@companya.com', contactPhoneNumber: '555-123-4567', billingOrganization: 'Company A', billingFirstName: 'Pepper', billingLastName: 'Potts', billingEmail: 'pepper.potts@companya.com', billingPhoneNumber: '555-987-6543', eSignature: 'Tony Stark' },
+  2: { companyName: 'Company B', dba: 'Company B Foundation', apLegalName: 'Company B LLC', apEffectiveStartDate: '07/01/2024', apEffectiveEndDate: '', apSicCode: '6311', apPhysicalAddress1: '1007 Mountain Drive', apPhysicalAddress2: '', apPhysicalCity: 'Gotham', apPhysicalState: 'NY', apPhysicalZip: '10001', apPhysicalCountry: 'USA', apMailingAddress1: '1007 Mountain Drive', apMailingAddress2: '', apMailingCity: 'Gotham', apMailingState: 'NY', apMailingZip: '10001', apMailingCountry: 'USA', planSponsorOptions: 'Option 1 - D3-D8 and PBM portion of narrative posted to Liviniti Client Portal for retrieval', reportingPeriodOccurance: 'Annually', groupHealthPlanName: 'Company B Health Plan', groupHealthPlan: '87654321', carveOutBenefit: 'Pharmacy Only', form5500Plan: '502', states: ['TX', 'FL'], marketSegment: 'SF Large Employer Plans', planYearBeginDate: '07/01/2024', planYearEndDate: '06/30/2025', membersAsOf: '500', option2Acknowledged: false, legalAcknowledged: false, planSponsorLegalName: 'Company B LLC', planSponsorEin: '987654321', tpaName: 'Allied Benefit Solutions', tpaEin: '368799581', authorize: 'no', gagFeeAcknowledged: false, gagAuthorityAcknowledged: false, reportingPeriod: 'benefit-period', effectiveStartDate: '07/01/2024', effectiveEndDate: '09/30/2024', reportingEntityType: 'Church plan', planNumber: '', reportingEntityName: 'Company B LLC', reportingEntityEin: '987654321', attestationAgreement: ['Pharmacy Benefits'], attestationAgreementOther: '', agreementTypes: ['Pharmacy Benefit Manager (PBM)'], agreementTypesOther: '', mailingAddress1: '1007 Mountain Drive', mailingAddress2: '', city: 'Gotham', mailingState: 'NY', zipCode: '10001', contactFirstName: 'Bruce', contactLastName: 'Wayne', contactEmail: 'bruce.wayne@companyb.com', contactPhoneNumber: '555-234-5678', billingOrganization: 'Company B', billingFirstName: 'Alfred', billingLastName: 'Pennyworth', billingEmail: 'alfred.pennyworth@companyb.com', billingPhoneNumber: '555-876-5432', eSignature: 'Bruce Wayne' },
+  3: { companyName: 'Company C', dba: 'Company C', apLegalName: 'Company C Corp.', apEffectiveStartDate: '01/01/2025', apEffectiveEndDate: '', apSicCode: '2836', apPhysicalAddress1: '21440 Chase Dr', apPhysicalAddress2: '', apPhysicalCity: 'Fremont', apPhysicalState: 'CA', apPhysicalZip: '94539', apPhysicalCountry: 'USA', apMailingAddress1: '21440 Chase Dr', apMailingAddress2: '', apMailingCity: 'Fremont', apMailingState: 'CA', apMailingZip: '94539', apMailingCountry: 'USA', planSponsorOptions: 'Option 1 - D3-D8 and PBM portion of narrative posted to Liviniti Client Portal for retrieval', reportingPeriodOccurance: 'Current Reporting Period', groupHealthPlanName: 'Company C Health Plan', groupHealthPlan: '11223344', carveOutBenefit: 'Specialty Drug Only', form5500Plan: '503', states: ['IL', 'GA'], marketSegment: 'Commercial Plans', planYearBeginDate: '01/01/2025', planYearEndDate: '12/31/2025', membersAsOf: '100', option2Acknowledged: false, legalAcknowledged: false, planSponsorLegalName: 'Company C Corp.', planSponsorEin: '112233445', tpaName: 'Allied Benefit Solutions', tpaEin: '368799581', authorize: 'no', gagFeeAcknowledged: false, gagAuthorityAcknowledged: false, reportingPeriod: 'plan-year', effectiveStartDate: '01/01/2025', effectiveEndDate: '01/31/2025', reportingEntityType: '(Non-Federal) governmental group health plan', planNumber: '', reportingEntityName: 'Company C Corp.', reportingEntityEin: '112233445', attestationAgreement: ['Behavioral Health', 'Other'], attestationAgreementOther: 'Telehealth vendor', agreementTypes: ['Third Party Administrator (TPA)', 'Other'], agreementTypesOther: 'Stop-loss carrier agreement', mailingAddress1: '21440 Chase Dr', mailingAddress2: '', city: 'Fremont', mailingState: 'CA', zipCode: '94539', contactFirstName: 'Miles', contactLastName: 'Dyson', contactEmail: 'miles.dyson@companyc.com', contactPhoneNumber: '555-345-6789', billingOrganization: 'Company C', billingFirstName: 'Sarah', billingLastName: 'Connor', billingEmail: 'sarah.connor@companyc.com', billingPhoneNumber: '555-765-4321', eSignature: 'Miles Dyson' },
+  4: { companyName: 'Company D', dba: 'Company D Industries', apLegalName: 'Company D Industries', apEffectiveStartDate: '07/01/2024', apEffectiveEndDate: '', apSicCode: '3827', apPhysicalAddress1: '200 Park Ave', apPhysicalAddress2: '', apPhysicalCity: 'New York', apPhysicalState: 'NY', apPhysicalZip: '10166', apPhysicalCountry: 'USA', apMailingAddress1: '200 Park Ave', apMailingAddress2: '', apMailingCity: 'New York', apMailingState: 'NY', apMailingZip: '10166', apMailingCountry: 'USA', planSponsorOptions: 'Option 2 - D3-D8, PBM portion of narrative submitted to CMS on behalf of client, fee applicable', reportingPeriodOccurance: 'Annually', groupHealthPlanName: 'Company D Industries Health Plan', groupHealthPlan: '44332211', carveOutBenefit: 'Fertility Only', form5500Plan: '504', states: ['PA', 'OH'], marketSegment: 'SF Large Employer Plans', planYearBeginDate: '07/01/2024', planYearEndDate: '06/30/2025', membersAsOf: '750', option2Acknowledged: true, legalAcknowledged: true, planSponsorLegalName: 'Company D Industries', planSponsorEin: '443322110', tpaName: 'Allied Benefit Solutions', tpaEin: '368799581', authorize: 'no', gagFeeAcknowledged: false, gagAuthorityAcknowledged: false, reportingPeriod: 'benefit-period', effectiveStartDate: '07/01/2024', effectiveEndDate: '06/30/2025', reportingEntityType: 'ERISA group health plan (GHP)', planNumber: '502', reportingEntityName: 'Company D Industries', reportingEntityEin: '443322110', attestationAgreement: ['Medical', 'Pharmacy Benefits'], attestationAgreementOther: '', agreementTypes: ['Health insurance issuer', 'Provider network agreement'], agreementTypesOther: '', mailingAddress1: '200 Park Ave', mailingAddress2: '', city: 'New York', mailingState: 'NY', zipCode: '10166', contactFirstName: 'Norman', contactLastName: 'Osborn', contactEmail: 'norman.osborn@companyd.com', contactPhoneNumber: '555-456-7890', billingOrganization: 'Company D', billingFirstName: 'Harry', billingLastName: 'Osborn', billingEmail: 'harry.osborn@companyd.com', billingPhoneNumber: '555-654-3210', eSignature: 'Norman Osborn' },
+  5: { companyName: 'Company E', dba: 'Company E', apLegalName: 'Company E Corporation', apEffectiveStartDate: '01/01/2025', apEffectiveEndDate: '', apSicCode: '8731', apPhysicalAddress1: '1238 W 6th St', apPhysicalAddress2: '', apPhysicalCity: 'Los Angeles', apPhysicalState: 'CA', apPhysicalZip: '90017', apPhysicalCountry: 'USA', apMailingAddress1: '1238 W 6th St', apMailingAddress2: '', apMailingCity: 'Los Angeles', apMailingState: 'CA', apMailingZip: '90017', apMailingCountry: 'USA', planSponsorOptions: '', reportingPeriodOccurance: '', groupHealthPlanName: '', groupHealthPlan: '99887766', carveOutBenefit: 'Pharmacy Only', form5500Plan: '505', states: ['WA', 'OR'], marketSegment: 'SF Large Employer Plans', planYearBeginDate: '01/01/2025', planYearEndDate: '12/31/2025', membersAsOf: '300', option2Acknowledged: false, legalAcknowledged: false, planSponsorLegalName: 'Company E Corporation', planSponsorEin: '998877665', tpaName: 'Allied Benefit Solutions', tpaEin: '368799581', authorize: 'no', gagFeeAcknowledged: false, gagAuthorityAcknowledged: false, reportingPeriod: 'plan-year', effectiveStartDate: '01/01/2025', effectiveEndDate: '03/31/2025', reportingEntityType: 'Church plan', planNumber: '', reportingEntityName: 'Company E Corporation', reportingEntityEin: '998877665', attestationAgreement: ['All'], attestationAgreementOther: '', agreementTypes: ['Provider network agreement'], agreementTypesOther: '', mailingAddress1: '1238 W 6th St', mailingAddress2: '', city: 'Los Angeles', mailingState: 'CA', zipCode: '90017', contactFirstName: 'Eldon', contactLastName: 'Tyrell', contactEmail: 'eldon.tyrell@companye.com', contactPhoneNumber: '555-567-8901', billingOrganization: 'Company E', billingFirstName: 'Rachael', billingLastName: 'Tyrell', billingEmail: 'rachael.tyrell@companye.com', billingPhoneNumber: '555-543-2109', eSignature: 'Eldon Tyrell' },
 };
 
 // Company F is a Termed account added so the account lock can be clicked through; its details are
@@ -1159,7 +1196,9 @@ const selectedAccountData = computed<CompanyData>(() => {
     reportingEntityEin: '',
     planNumber: '',
     attestationAgreement: [],
-    agreementTypes: '',
+    attestationAgreementOther: '',
+    agreementTypes: [],
+    agreementTypesOther: '',
     mailingAddress1: '',
     mailingAddress2: '',
     city: '',
@@ -1243,8 +1282,10 @@ const editableGagClauseData = ref<Partial<CompanyData>>({
   reportingEntityType: '',
   reportingEntityName: '',
   reportingEntityEin: '',
-  attestationAgreement: '',
-  agreementTypes: '',
+  attestationAgreement: [],
+  attestationAgreementOther: '',
+  agreementTypes: [],
+  agreementTypesOther: '',
   mailingAddress1: '',
   mailingAddress2: '',
   city: '',
@@ -1342,7 +1383,9 @@ watch(selectedAccount, (newVal) => {
       reportingEntityName: companyData[newVal].reportingEntityName,
       reportingEntityEin: companyData[newVal].reportingEntityEin,
       attestationAgreement: companyData[newVal].attestationAgreement,
+      attestationAgreementOther: companyData[newVal].attestationAgreementOther,
       agreementTypes: companyData[newVal].agreementTypes,
+      agreementTypesOther: companyData[newVal].agreementTypesOther,
       mailingAddress1: companyData[newVal].mailingAddress1,
       mailingAddress2: companyData[newVal].mailingAddress2,
       city: companyData[newVal].city,
@@ -1417,8 +1460,10 @@ watch(selectedAccount, (newVal) => {
       reportingEntityType: '',
       reportingEntityName: '',
       reportingEntityEin: '',
-      attestationAgreement: '',
-      agreementTypes: '',
+      attestationAgreement: [],
+      attestationAgreementOther: '',
+      agreementTypes: [],
+      agreementTypesOther: '',
       mailingAddress1: '',
       mailingAddress2: '',
       city: '',
@@ -1520,14 +1565,24 @@ const saveGagReportingPeriodChanges = () => {
 
 const saveGagEntityDetailsChanges = () => {
   gagClauseEinError.value = einListRule(editableGagClauseData.value.reportingEntityEin, 50);
-  if (gagClauseEinError.value) return;
+  const attestationOtherMissing = (editableGagClauseData.value.attestationAgreement ?? []).includes('Other')
+    && !(editableGagClauseData.value.attestationAgreementOther ?? '').trim();
+  const agreementTypesOtherMissing = (editableGagClauseData.value.agreementTypes ?? []).includes('Other')
+    && !(editableGagClauseData.value.agreementTypesOther ?? '').trim();
+  attestationAgreementOtherError.value = attestationOtherMissing ? 'Field is required' : '';
+  agreementTypesOtherError.value = agreementTypesOtherMissing ? 'Field is required' : '';
+  if (gagClauseEinError.value || attestationOtherMissing || agreementTypesOtherMissing) return;
   if (selectedAccount.value) {
     const saved = companyData[selectedAccount.value];
     saved.reportingEntityType = editableGagClauseData.value.reportingEntityType ?? '';
     saved.reportingEntityName = editableGagClauseData.value.reportingEntityName ?? '';
     saved.reportingEntityEin = editableGagClauseData.value.reportingEntityEin ?? '';
     saved.attestationAgreement = editableGagClauseData.value.attestationAgreement ?? [];
-    saved.agreementTypes = editableGagClauseData.value.agreementTypes ?? '';
+    saved.attestationAgreementOther = (editableGagClauseData.value.attestationAgreement ?? []).includes('Other')
+      ? (editableGagClauseData.value.attestationAgreementOther ?? '').trim() : '';
+    saved.agreementTypes = editableGagClauseData.value.agreementTypes ?? [];
+    saved.agreementTypesOther = (editableGagClauseData.value.agreementTypes ?? []).includes('Other')
+      ? (editableGagClauseData.value.agreementTypesOther ?? '').trim() : '';
     saved.mailingAddress1 = editableGagClauseData.value.mailingAddress1 ?? '';
     saved.mailingAddress2 = editableGagClauseData.value.mailingAddress2 ?? '';
     saved.city = editableGagClauseData.value.city ?? '';
@@ -1612,7 +1667,11 @@ const cancelGagEntityDetailsChanges = () => {
     editableGagClauseData.value.reportingEntityName = saved.reportingEntityName;
     editableGagClauseData.value.reportingEntityEin = saved.reportingEntityEin;
     editableGagClauseData.value.attestationAgreement = saved.attestationAgreement;
+    editableGagClauseData.value.attestationAgreementOther = saved.attestationAgreementOther;
     editableGagClauseData.value.agreementTypes = saved.agreementTypes;
+    editableGagClauseData.value.agreementTypesOther = saved.agreementTypesOther;
+    attestationAgreementOtherError.value = '';
+    agreementTypesOtherError.value = '';
     editableGagClauseData.value.mailingAddress1 = saved.mailingAddress1;
     editableGagClauseData.value.mailingAddress2 = saved.mailingAddress2;
     editableGagClauseData.value.city = saved.city;
@@ -1727,10 +1786,34 @@ const attestationAgreements = ref([
 ]);
 
 const agreementTypes = ref([
-  'Type 1',
-  'Type 2',
-  'Type 3',
+  'Health insurance issuer',
+  'Third Party Administrator (TPA)',
+  'Pharmacy Benefit Manager (PBM)',
+  'Provider network agreement',
+  'Other',
 ]);
+
+const attestationAgreementOtherError = ref('');
+const agreementTypesOtherError = ref('');
+
+// "All" is exclusive: picking it clears the other choices, and picking any other
+// choice while "All" is selected clears "All".
+const onAttestationAgreementChange = (selected: string[]) => {
+  const previous = editableGagClauseData.value.attestationAgreement ?? [];
+  if (selected.includes('All') && !previous.includes('All')) {
+    editableGagClauseData.value.attestationAgreement = ['All'];
+  } else if (selected.includes('All') && selected.length > 1) {
+    editableGagClauseData.value.attestationAgreement = selected.filter(s => s !== 'All');
+  } else {
+    editableGagClauseData.value.attestationAgreement = selected;
+  }
+};
+
+// Read-only display: replaces the word "Other" with "Other: <typed text>".
+const formatWithOther = (values: string[] | undefined, otherText: string | undefined) => {
+  if (!values?.length) return '—';
+  return values.map(v => (v === 'Other' && otherText ? `Other: ${otherText}` : v)).join(', ');
+};
 
 const { isExternal } = useUserType();
 
@@ -2107,6 +2190,36 @@ const userAdminDialogActions = computed(() => [
   display: flex;
   flex-direction: row;
   gap: $spacing-medium;
+}
+
+.form-row.gag-entity-row {
+  gap: $spacing-large;
+}
+
+// More room between the sub-section headings and the fields beneath them.
+.ap-subsection-heading.gag-entity-heading {
+  margin: $spacing-large 0 $spacing-medium;
+}
+
+// Reporting Entity Details: match Liv.ClientPortal, where every field is a quarter-width
+// column (v-col cols="3") instead of stretching to fill the row.
+// The .CAA-config selector is repeated because `.CAA-config .form-row .v-input` (which makes
+// inputs fill the row) would otherwise win on source order.
+// A 4-column grid is used (not flex widths) so no other rule can stretch a field past its cell.
+.form-row.gag-entity-row,
+.CAA-config .form-row.gag-entity-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: $spacing-large;
+  margin-bottom: $spacing-large + $spacing-xsmall;
+
+  > .v-input,
+  > div {
+    grid-column: span 1;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 .form-actions {
